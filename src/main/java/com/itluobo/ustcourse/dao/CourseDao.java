@@ -9,6 +9,7 @@ import com.itluobo.ustcourse.mapper.ScheduleMapper;
 import com.itluobo.ustcourse.mapper.SectionMapper;
 import org.springframework.stereotype.Repository;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Repository
@@ -54,13 +55,25 @@ public class CourseDao {
         sectionMapper.addSection(section);
     }
 
-    public List<CourseSchedule> getScheduleBySectionId(Integer sectionId) {
+    public List<CourseSchedule> getScheduleBySectionId(Long sectionId) {
         return scheduleMapper.getScheduleBySectionId(sectionId);
     }
 
     public void add(CourseSchedule schedule) {
         scheduleMapper.addSchedule(schedule);
     }
+
+    public Course getCourse(String courseId, String subject, String sectionName) {
+        Course course = courseMapper.getCourse(subject, courseId);
+        if(course != null) {
+            Section section = sectionMapper.getSection(course.getId(), sectionName);
+            List<CourseSchedule> scheduleList = scheduleMapper.getScheduleBySectionId(section.getId());
+            section.setCourseSchedule(scheduleList);
+            course.setSections(List.of(section));
+        }
+        return course;
+    }
+
 }
 
 

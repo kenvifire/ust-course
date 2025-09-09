@@ -124,6 +124,7 @@ public class CourseParser {
                     schedules = new ArrayList<>();
                     section.setCourseSchedule(schedules);
                     section.setSectionName(sectionElement.text());
+                    sections.add(section);
 
                 }
 
@@ -174,7 +175,6 @@ public class CourseParser {
                 }
                 schedules.add(courseSchedule);
 
-                sections.add(section);
             }
 
             course.setSections(sections);

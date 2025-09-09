@@ -1,11 +1,9 @@
 package com.itluobo.ustcourse.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.itluobo.ustcourse.domain.Calender;
-import com.itluobo.ustcourse.domain.Course;
-import com.itluobo.ustcourse.domain.CourseSchedule;
-import com.itluobo.ustcourse.domain.Section;
+import com.itluobo.ustcourse.domain.*;
 import com.itluobo.ustcourse.service.CalenderService;
+import com.itluobo.ustcourse.service.UstCourseService;
 import com.itluobo.ustcourse.vo.CalenderCreateReq;
 import com.itluobo.ustcourse.vo.CalenderCreateResp;
 import net.fortuna.ical4j.data.CalendarOutputter;
@@ -32,7 +30,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
-@RequestMapping("/calender/")
+@RequestMapping("/api/calender/")
+@CrossOrigin(origins = {"http://localhost:3000", "https://ust-calender.itluobo.com"})
 public class CalenderController {
 
 
@@ -43,15 +42,18 @@ public class CalenderController {
     private final ObjectMapper objectMapper;
     private RandomUidGenerator uidGenerator = new RandomUidGenerator();
     private final CalenderService calenderService;
+    private final UstCourseService ustCourseService;
 
 
     private final String calenderId = "HKUST_MBA_BW_TEMP";
     DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH);
     DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("hh:mma", Locale.ENGLISH);
 
-    public CalenderController(ObjectMapper objectMapper, CalenderService calenderService) {
+    public CalenderController(ObjectMapper objectMapper, CalenderService calenderService, UstCourseService ustCourseService) {
         this.objectMapper = objectMapper;
         this.calenderService = calenderService;
+        this.ustCourseService = ustCourseService;
+
 
         courseList = new ArrayList<>();
         courseList.add(new String[]{"ECON 5110", "L3"});
@@ -81,7 +83,9 @@ public class CalenderController {
 
     @GetMapping("/subscribe/{calenderId}")
     public ResponseEntity<byte[]> generateCalendar(@PathVariable String calenderId) {
-        if(!calenderId.equals(this.calenderId)) {
+
+        List<CalenderCourse> calenderCourseList = calenderService.getCalenderCourseList(calenderId);
+        if(calenderCourseList == null || calenderCourseList.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
@@ -93,11 +97,10 @@ public class CalenderController {
             calendar.add(ImmutableCalScale.GREGORIAN);
             List<VEvent> vEvents = new ArrayList<>();
 
-            for (String[] course : courseList) {
-                String courseName = course[0];
-                String level = course[1];
-                Course crs = courses.stream().filter(c -> c.getCourseName().contains(courseName)).findAny().orElse(null);
-                vEvents.addAll(getEventFromCourse(crs, level));
+
+            for (CalenderCourse calenderCourse : calenderCourseList) {
+                Course course = ustCourseService.getCourseDetail(calenderCourse.getCourseId(), calenderCourse.getSubject(), calenderCourse.getSectionName());
+                vEvents.addAll(getEventFromCourse(course, calenderId));
             }
             for (VEvent vEvent : vEvents) {
                 calendar.add(vEvent);
@@ -106,11 +109,12 @@ public class CalenderController {
             // Generate ICS content
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             CalendarOutputter outputter = new CalendarOutputter();
+            calendar.add(new Name("UST Course Calendar"));
             outputter.output(calendar, outputStream);
 
             // Prepare response
             byte[] icsContent = outputStream.toByteArray();
-            String filename = generateFilename(calenderId);
+            String filename = generateFilename("UST Course Calender");
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
@@ -135,15 +139,18 @@ public class CalenderController {
         return builder.toString();
 
     }
-    private List<VEvent> getEventFromCourse(Course course, String level) {
+    private List<VEvent> getEventFromCourse(Course course, String calenderId) {
         if(course == null) {
             return Collections.emptyList();
         }
         List<VEvent> events = new ArrayList<>();
-        Optional<Section> section = course.getSections().stream().filter(s -> s.getSectionName().contains(level)).findAny();
+        Optional<Section> section = course.getSections().stream().findAny();
         if(section.isPresent()) {
             List<CourseSchedule> schedules = section.get().getCourseSchedule();
             for(CourseSchedule schedule : schedules) {
+                if(!schedule.isValid()) {
+                    continue;
+                }
                 LocalDate startDate = LocalDate.parse(convert(schedule.getStartDate()), formatter);
                 LocalDate endDate = LocalDate.parse(convert(schedule.getEndDate()), formatter);
                 LocalTime startTime = LocalTime.parse(schedule.getStartTime(), timeFormatter);
@@ -182,7 +189,7 @@ public class CalenderController {
                 VEvent event = new VEvent(startDateTime, endDateTime, course.getCourseName() +  section.get().getSectionName());
                 event.add(uidGenerator.generateUid());
                 event.add(new Location(schedule.getLocation()));
-                event.add(new Description(schedule.getDescription()));
+                event.add(new Description(schedule.getDescription() + "\nSource: https:\\\\ust-calender.itluobo.com\nCalender ID: " + calenderId));
                 event.add(new LocationType(net.fortuna.ical4j.model.LocationType.school));
                 event.add(new Geo(new BigDecimal("22.333829382770073"), new BigDecimal("114.26496604089081")));
 
@@ -193,7 +200,7 @@ public class CalenderController {
     }
 
     @PostMapping("/create")
-    public CalenderCreateResp createCalender(@RequestBody List<CalenderCreateReq> calenderCreateReqList) {
+    public CalenderCreateResp createCalender(@RequestBody Set<CalenderCreateReq> calenderCreateReqList) {
         Calender calender = new Calender();
         calender.setCalenderId(UUID.randomUUID().toString());
         calender = calenderService.createCalender(calender);

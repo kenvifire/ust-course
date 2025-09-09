@@ -28,4 +28,17 @@ public class CalenderCreateReq {
     public void setSectionName(String sectionName) {
         this.sectionName = sectionName;
     }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (obj instanceof CalenderCreateReq that) {
+            return that.getCourseId().equals(this.getCourseId()) && that.getSubject().equals(this.getSubject()) && that.getSectionName().equals(this.getSectionName());
+        }
+        return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return this.getCourseId().hashCode() + this.getSubject().hashCode() + this.getSectionName().hashCode();
+    }
 }

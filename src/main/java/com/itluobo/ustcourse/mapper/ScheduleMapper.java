@@ -9,7 +9,7 @@ import java.util.List;
 public interface ScheduleMapper {
 
     @Select("Select id, section_id as sectionId, start_date as startDate, end_date as endDate, start_time as startTime, end_time as endTime, days_of_week as daysOfWeek, location, instructor, ta from schedules where section_id = #{sectionId}")
-    public List<CourseSchedule> getScheduleBySectionId(Integer sectionId);
+    public List<CourseSchedule> getScheduleBySectionId(Long sectionId);
 
     @Insert("Insert into schedules(section_id, start_date, end_date, days_of_week, start_time, end_time, location, instructor, ta) values(#{sectionId}, #{startDate}, #{endDate}, #{daysOfWeek}, #{startTime}, #{endTime}, #{location}, #{instructor}, #{ta})")
     @Options(useGeneratedKeys = true, keyProperty = "id")

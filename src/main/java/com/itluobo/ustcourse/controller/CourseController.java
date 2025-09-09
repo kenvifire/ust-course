@@ -6,16 +6,14 @@ import com.itluobo.ustcourse.service.UstCourseService;
 import com.itluobo.ustcourse.vo.CourseResp;
 import com.itluobo.ustcourse.vo.ReloadRequest;
 import jakarta.websocket.server.PathParam;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @RestController
-@RequestMapping("/courses/")
+@RequestMapping("/api/courses/")
+@CrossOrigin(origins = {"http://localhost:3000", "https://ust-calender.itluobo.com"})
 public class CourseController {
     private final UstCourseService courseService;
 
@@ -32,6 +30,7 @@ public class CourseController {
 
             for(Section section : course.getSections()) {
                 CourseResp courseResp = new CourseResp();
+                courseResp.setId(section.getId());
                 courseResp.setCourseId(course.getCourseId());
                 courseResp.setSectionId(section.getId());
                 courseResp.setCourseTitle(course.getCourseName());

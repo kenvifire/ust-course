@@ -13,7 +13,7 @@ public interface CalenderCourseMapper {
     public void addCalenderCourse(CalenderCourse calenderCourse);
 
 
-    @Select("SELECT id, calender_id as calenderId, course_id as courseId, section_name as sectionId, subject from calender_courses where calender_id = #{calenderId}")
+    @Select("SELECT id, calender_id as calenderId, section_name as sectionName, course_id as courseId, subject from calender_courses where calender_id = #{calenderId}")
     public List<CalenderCourse> getCalenderCourseByCalenderId(Long calenderId);
 
     @Delete("Delete from calender_courses where calender_id = #{calenderId}")

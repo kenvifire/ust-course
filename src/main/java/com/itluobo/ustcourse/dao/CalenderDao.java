@@ -6,6 +6,8 @@ import com.itluobo.ustcourse.mapper.CalenderCourseMapper;
 import com.itluobo.ustcourse.mapper.CalenderMapper;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public class CalenderDao {
     private final CalenderCourseMapper calenderCourseMapper;
@@ -22,5 +24,9 @@ public class CalenderDao {
     }
     public void addCalenderCourse(CalenderCourse calenderCourse) {
         calenderCourseMapper.addCalenderCourse(calenderCourse);
+    }
+
+    public List<CalenderCourse> getCalenderCourseList(Long calenderId) {
+        return calenderCourseMapper.getCalenderCourseByCalenderId(calenderId);
     }
 }

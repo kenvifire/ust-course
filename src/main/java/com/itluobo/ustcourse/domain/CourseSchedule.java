@@ -20,6 +20,10 @@ public class CourseSchedule {
     String ta;
     String remarks;
 
+    public boolean isValid() {
+        return startDate != null && endDate != null && startTime != null && endTime != null;
+    }
+
     public String getDaysOfWeek() {
         if(weekDays != null && !weekDays.isEmpty()) {
             daysOfWeek = weekDays.stream().map(DayOfWeek::toString).collect(Collectors.joining(","));

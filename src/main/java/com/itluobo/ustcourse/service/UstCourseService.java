@@ -50,4 +50,8 @@ public class UstCourseService {
         courseDao.deleteBy(courseId, subject);
     }
 
+    public Course getCourseDetail(String courseId, String subject, String sectionName) {
+        return courseDao.getCourse(courseId, subject, sectionName);
+    }
+
 }

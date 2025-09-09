@@ -1,12 +1,21 @@
 package com.itluobo.ustcourse.vo;
 
 public class CourseResp {
+    private Long id;
     private String courseId;
     private Long sectionId;
     private String courseTitle;
     private String instructor;
     private String sectionName;
     private String subject;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
 
     public String getCourseId() {
         return courseId;
