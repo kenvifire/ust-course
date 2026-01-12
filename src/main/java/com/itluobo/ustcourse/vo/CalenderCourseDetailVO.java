@@ -1,9 +1,11 @@
 package com.itluobo.ustcourse.vo;
 
-public class CalenderCreateReq {
+public class CalenderCourseDetailVO {
     private String courseId;
     private String subject;
     private String sectionName;
+    private String courseTitle;
+    private String courseName;
 
     public String getCourseId() {
         return courseId;
@@ -29,16 +31,19 @@ public class CalenderCreateReq {
         this.sectionName = sectionName;
     }
 
-    @Override
-    public boolean equals(Object obj) {
-        if (obj instanceof CalenderCreateReq that) {
-            return that.getCourseId().equals(this.getCourseId()) && that.getSubject().equals(this.getSubject()) && that.getSectionName().equals(this.getSectionName());
-        }
-        return false;
+    public String getCourseTitle() {
+        return courseTitle;
     }
 
-    @Override
-    public int hashCode() {
-        return this.getCourseId().hashCode() + this.getSubject().hashCode() + this.getSectionName().hashCode();
+    public void setCourseTitle(String courseTitle) {
+        this.courseTitle = courseTitle;
+    }
+
+    public String getCourseName() {
+        return courseName;
+    }
+
+    public void setCourseName(String courseName) {
+        this.courseName = courseName;
     }
 }

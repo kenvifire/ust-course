@@ -14,11 +14,13 @@ import java.util.UUID;
 public class CalenderService {
 
     private final CalenderMapper calenderMapper;
+    private final CalenderCourseMapper calenderCourseMapper;
     private CalenderDao calenderDao;
 
-    public CalenderService(CalenderDao calenderDao, CalenderMapper calenderMapper) {
+    public CalenderService(CalenderDao calenderDao, CalenderMapper calenderMapper, CalenderCourseMapper calenderCourseMapper) {
         this.calenderDao = calenderDao;
         this.calenderMapper = calenderMapper;
+        this.calenderCourseMapper = calenderCourseMapper;
     }
 
     public Calender createCalender(Calender calender) {
@@ -35,9 +37,20 @@ public class CalenderService {
         calenderDao.addCalenderCourse(calenderCourse);
     }
 
+    public void removeSchedule(Long calenderId) {
+        calenderCourseMapper.deleteCalenderCourse(calenderId);
+    }
     public List<CalenderCourse> getCalenderCourseList(String calenderId) {
         Calender calender = calenderMapper.getCalenderById(calenderId);
         return calenderDao.getCalenderCourseList(calender.getId());
+    }
+
+    public Calender getCalenderById(String calenderId) {
+        return calenderMapper.getCalenderById(calenderId);
+    }
+
+    public void updateCalenderName(String calenderId, String calenderName) {
+        calenderMapper.updateCalenderName(calenderId, calenderName);
     }
 
 }

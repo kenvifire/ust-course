@@ -2,10 +2,7 @@ package com.itluobo.ustcourse.mapper;
 
 
 import com.itluobo.ustcourse.domain.Calender;
-import org.apache.ibatis.annotations.Insert;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Options;
-import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface CalenderMapper {
@@ -16,4 +13,7 @@ public interface CalenderMapper {
 
     @Select("select id, calender_id as calenderId, calender_name as calenderName from calender where calender.calender_id = #{calenderId} limit 1")
     public Calender getCalenderById(String calenderId);
+
+    @Update("UPDATE calender SET calender_name = #{calenderName} WHERE calender_id = #{calenderId}")
+    public void updateCalenderName(@Param("calenderId") String calenderId, @Param("calenderName") String calenderName);
 }

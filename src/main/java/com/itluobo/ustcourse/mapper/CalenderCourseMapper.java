@@ -17,6 +17,6 @@ public interface CalenderCourseMapper {
     public List<CalenderCourse> getCalenderCourseByCalenderId(Long calenderId);
 
     @Delete("Delete from calender_courses where calender_id = #{calenderId}")
-    public void deleteCalenderCourse(String calenderId);
+    public void deleteCalenderCourse(Long calenderId);
 
 }

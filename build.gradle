@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.itluobo'
-version = '0.0.2-SNAPSHOT'
+version = '0.0.3-SNAPSHOT'
 description = 'ust-course'
 
 java {
@@ -27,6 +27,7 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     implementation('org.jsoup:jsoup:1.17.1')
     implementation('org.mnode.ical4j:ical4j:4.1.1')
+    implementation('org.mnode.ical4j:ical4j-extensions:2.0.0')
 
 }
 

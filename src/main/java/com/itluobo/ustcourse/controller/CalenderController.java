@@ -4,9 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.itluobo.ustcourse.domain.*;
 import com.itluobo.ustcourse.service.CalenderService;
 import com.itluobo.ustcourse.service.UstCourseService;
-import com.itluobo.ustcourse.vo.CalenderCreateReq;
+import com.itluobo.ustcourse.vo.CalenderCourseQueryVO;
+import com.itluobo.ustcourse.vo.CalenderCreateRequest;
 import com.itluobo.ustcourse.vo.CalenderCreateResp;
+import com.itluobo.ustcourse.vo.CalenderViewResp;
+import com.itluobo.ustcourse.vo.CalenderNameUpdateRequest;
 import net.fortuna.ical4j.data.CalendarOutputter;
+import net.fortuna.ical4j.data.CalendarParser;
+import net.fortuna.ical4j.data.CalendarParserFactory;
+import net.fortuna.ical4j.extensions.model.property.WrCalName;
+import net.fortuna.ical4j.extensions.model.property.WrTimezone;
 import net.fortuna.ical4j.model.*;
 import net.fortuna.ical4j.model.Calendar;
 import net.fortuna.ical4j.model.component.VEvent;
@@ -16,8 +23,12 @@ import net.fortuna.ical4j.model.property.immutable.ImmutableCalScale;
 import net.fortuna.ical4j.model.property.immutable.ImmutableVersion;
 import net.fortuna.ical4j.transform.recurrence.Frequency;
 import net.fortuna.ical4j.util.RandomUidGenerator;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,10 +41,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @RestController
-@RequestMapping("/api/calender/")
+@RequestMapping({"/api/calender/", "/api/calendar/"})
 @CrossOrigin(origins = {"http://localhost:3000", "https://ust-calender.itluobo.com"})
 public class CalenderController {
-
+    private static final Logger logger = LoggerFactory.getLogger(CalenderController.class);
 
     List<String[]> courseList = new ArrayList<>();
 
@@ -70,9 +81,9 @@ public class CalenderController {
                 InputStream inputStream = resource.getInputStream();
                 courses = objectMapper.readValue(inputStream,
                         objectMapper.getTypeFactory().constructCollectionType(List.class, Course.class));
-                System.out.println("Successfully loaded " + courses.size() + " courses");
+                logger.info("Successfully loaded {} courses", courses.size());
             } else {
-                System.out.println("courses.json file not found in resources directory");
+                logger.info("courses.json file not found in resources directory");
                 courses = List.of(); // Empty list if file not found
             }
         } catch (Exception e) {
@@ -83,7 +94,12 @@ public class CalenderController {
 
     @GetMapping("/subscribe/{calenderId}")
     public ResponseEntity<byte[]> generateCalendar(@PathVariable String calenderId) {
-
+        logger.info("Generating calendar for {}", calenderId);
+        Calender cal = calenderService.getCalenderById(calenderId);
+        if(cal == null) {
+            logger.info("Calender not found");
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
         List<CalenderCourse> calenderCourseList = calenderService.getCalenderCourseList(calenderId);
         if(calenderCourseList == null || calenderCourseList.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -95,6 +111,9 @@ public class CalenderController {
             calendar.add(new ProdId("-//Ben Fortuna//iCal4j 1.0//EN"));
             calendar.add(ImmutableVersion.VERSION_2_0);
             calendar.add(ImmutableCalScale.GREGORIAN);
+            WrCalName wrCalName = new WrCalName();
+            wrCalName.setValue(StringUtils.isEmpty(cal.getCalenderName()) ? calenderId : cal.getCalenderName());
+            calendar.add(wrCalName);
             List<VEvent> vEvents = new ArrayList<>();
 
 
@@ -109,12 +128,11 @@ public class CalenderController {
             // Generate ICS content
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             CalendarOutputter outputter = new CalendarOutputter();
-            calendar.add(new Name("UST Course Calendar"));
             outputter.output(calendar, outputStream);
 
             // Prepare response
             byte[] icsContent = outputStream.toByteArray();
-            String filename = generateFilename("UST Course Calender");
+            String filename = generateFilename(calenderId);
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
@@ -122,6 +140,7 @@ public class CalenderController {
                     .body(icsContent);
 
         } catch (Exception e) {
+            logger.error(e.getMessage());
             throw new RuntimeException("Failed to generate calendar file", e);
         }
     }
@@ -189,7 +208,7 @@ public class CalenderController {
                 VEvent event = new VEvent(startDateTime, endDateTime, course.getCourseName() +  section.get().getSectionName());
                 event.add(uidGenerator.generateUid());
                 event.add(new Location(schedule.getLocation()));
-                event.add(new Description(schedule.getDescription() + "\nSource: https:\\\\ust-calender.itluobo.com\nCalender ID: " + calenderId));
+                event.add(new Description(schedule.getDescription() + "\nSource: https://ust-calender.itluobo.com/calendar/view/" + calenderId + "\nCalendar ID: " + calenderId));
                 event.add(new LocationType(net.fortuna.ical4j.model.LocationType.school));
                 event.add(new Geo(new BigDecimal("22.333829382770073"), new BigDecimal("114.26496604089081")));
 
@@ -200,16 +219,83 @@ public class CalenderController {
     }
 
     @PostMapping("/create")
-    public CalenderCreateResp createCalender(@RequestBody Set<CalenderCreateReq> calenderCreateReqList) {
+    public CalenderCreateResp createCalender(@RequestBody CalenderCreateRequest request) {
+        logger.info("createCalender request: {}", request);
         Calender calender = new Calender();
         calender.setCalenderId(UUID.randomUUID().toString());
+        if (request.getCalenderName() != null && !request.getCalenderName().trim().isEmpty()) {
+            calender.setCalenderName(request.getCalenderName().trim());
+        }
         calender = calenderService.createCalender(calender);
-        for (CalenderCreateReq req: calenderCreateReqList) {
+        for (CalenderCourseQueryVO req: request.getCourses()) {
             calenderService.addSchedule(calender.getId(), req.getCourseId(), req.getSubject(), req.getSectionName());
         }
         CalenderCreateResp resp = new CalenderCreateResp();
         resp.setCalenderId(calender.getCalenderId());
+        logger.info("createCalender resp  {}", calender.getCalenderId());
         return resp;
+    }
+
+    @GetMapping("/view/{calenderId}")
+    public ResponseEntity<CalenderViewResp> getCalenderView(@PathVariable("calenderId") String calenderId) {
+        logger.info("getCalenderView: {}", calenderId);
+        Calender calender = calenderService.getCalenderById(calenderId);
+        if(calender == null) {
+            logger.info("getCalenderView: {}, null result", calenderId);
+            return ResponseEntity.notFound().build();
+        }
+
+        List<CalenderCourse> calenderCourseList = calenderService.getCalenderCourseList(calenderId);
+        if(calenderCourseList == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        List<CalenderCourseQueryVO> calenderViewRespList = new ArrayList<>();
+        for (CalenderCourse calenderCourse : calenderCourseList) {
+            CalenderCourseQueryVO queryVO = new CalenderCourseQueryVO();
+            queryVO.setCourseId(calenderCourse.getCourseId());
+            queryVO.setSubject(calenderCourse.getSubject());
+            queryVO.setSectionName(calenderCourse.getSectionName());
+            calenderViewRespList.add(queryVO);
+        }
+
+        CalenderViewResp calenderViewResp = new CalenderViewResp();
+        calenderViewResp.setCalenderId(calender.getCalenderId());
+        calenderViewResp.setCalenderName(calender.getCalenderName());
+        calenderViewResp.setCourses(calenderViewRespList);
+
+        logger.info("getCalenderView: {} success", calenderId);
+
+        return ResponseEntity.ok(calenderViewResp);
+    }
+
+    @PostMapping("/edit/{calenderId}")
+    public ResponseEntity<CalenderCreateResp> updateCalender(@PathVariable("calenderId") String calenderId,
+                                             @RequestBody Set<CalenderCourseQueryVO> calenderCourseQueryVOList) {
+        logger.info("Calender update request");
+        Calender calender = calenderService.getCalenderById(calenderId);
+        if(calender == null) {
+            return ResponseEntity.notFound().build();
+        }
+        calenderService.removeSchedule(calender.getId());
+        for (CalenderCourseQueryVO req: calenderCourseQueryVOList) {
+            calenderService.addSchedule(calender.getId(), req.getCourseId(), req.getSubject(), req.getSectionName());
+        }
+        logger.info("Calender update response success");
+        return ResponseEntity.ok(new CalenderCreateResp());
+    }
+
+    @PostMapping("/updateName/{calenderId}")
+    public ResponseEntity<Void> updateCalenderName(@PathVariable("calenderId") String calenderId,
+                                                    @RequestBody CalenderNameUpdateRequest request) {
+        logger.info("Calender Name Update");
+        Calender calender = calenderService.getCalenderById(calenderId);
+        if(calender == null) {
+            return ResponseEntity.notFound().build();
+        }
+        calenderService.updateCalenderName(calenderId, request.getCalenderName());
+        logger.info("Calender Name Update Success");
+        return ResponseEntity.ok().build();
     }
 
 }
